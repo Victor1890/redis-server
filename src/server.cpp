@@ -28,7 +28,7 @@ static Server* globalServer = NULL;
 void Server::setupSignalHandler() {
     signal(SIGINT, [](int signum) {
         if(globalServer) {
-            std::cout << "Caught signal " << signum << ", shutting down...\n";
+            std::cout << "\nCaught signal " << signum << ", shutting down...\n";
             globalServer->shutdown();
         }
 
