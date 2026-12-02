@@ -15,6 +15,8 @@ private:
     int server_socket;
     std::atomic<bool> running;
 
+    // Setup signal handling for graceful shutdown (ctrl + c)
+    void setupSignalHandler(); 
 };
 
 #endif // REDIS_SERVER_H

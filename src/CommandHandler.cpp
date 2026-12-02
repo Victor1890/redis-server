@@ -1,11 +1,11 @@
 #include "CommandHandler.h"
+// #include "Database.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <sstream>
 #include <string>
 #include <vector>
-#include <iostream>
 
 std::vector<std::string> parseRespCommand(const std::string &input) {
     std::vector<std::string> tokens;
@@ -53,15 +53,28 @@ std::string CommandHandler::processCommand(const std::string &commandLine) {
     auto tokens = parseRespCommand(commandLine);
     if(tokens.empty()) return "-Error: Empty Command\r\n";
     
-    for(auto& t : tokens){
-        std::cout << t << "\n";
-    }
+    // for(auto& t : tokens){
+    //     std::cout << t << "\n";
+    // }
 
     auto cmd = tokens[0];
     std::transform(cmd.begin(), cmd.end(), cmd.begin(), ::toupper);
     std::ostringstream response;
 
+    // Database& db = Database::getInstance();
 
+    // switch (cmd) {
+    //     case "PING":
+    //         response << "+PONG\r\n";
+    //     break;
+    //     default:
+    //         response << "-Error: Unknow command\r\n";
+    //     break;
+    // }
+    if(cmd == "PING")
+        response << "+PONG\r\n";
+    else
+        response << "-Error: Unknow command\r\n";
 
     return response.str();
 }

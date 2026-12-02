@@ -1,7 +1,10 @@
 #include "server.h"
 #include "CommandHandler.h"
+#include "Database.h"
 
+#include <csignal>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <sys/socket.h>
@@ -9,11 +12,33 @@
 #include <unistd.h>
 #include <netinet/in.h>
 #include <vector>
+#include <signal.h>
 
-static Server * globalServer = NULL;
+static Server* globalServer = NULL;
+
+// void signalHandler(int signum) {
+//     if(globalServer) {
+//         std::cout << "Caught signal " << signum << ", shutting down...\n";
+//         globalServer->shutdown();
+//     }
+
+//     exit(signum);
+// }
+
+void Server::setupSignalHandler() {
+    signal(SIGINT, [](int signum) {
+        if(globalServer) {
+            std::cout << "Caught signal " << signum << ", shutting down...\n";
+            globalServer->shutdown();
+        }
+
+        exit(signum);
+    });
+}
 
 Server::Server(int _port): port(_port), server_socket(-1), running(true) {
     globalServer = this;
+    setupSignalHandler();
 }
 
 void Server::shutdown() {
@@ -84,5 +109,13 @@ void Server::run() {
         for(auto &t : thread){
             if(t.joinable()) t.join();
         }
+
+        // Before shutdown, persist the database
+        Database& _database = Database::getInstance();
+        if(!_database.dump(FILE_DATABSE))
+            std::cerr << "Error Dumping Database\n";
+        else
+            std::cout << "Database dumped to" << " FILE_DATABSE " << "\n";
+
     }
 }
