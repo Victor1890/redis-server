@@ -12,6 +12,26 @@ Database& Database::getInstance() {
     return instance;
 }
 
+void Database::flushAll() {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    kv_store.clear();
+    kv_list_store.clear();
+    kv_hash_store.clear();
+}
+
+std::string& Database::get(const std::string& key) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+
+    static std::string value = "";
+
+    auto it = kv_store.find(key);
+    if(it == kv_store.end())
+        return value;
+
+    value = it->second;
+    return value;
+}
+
 bool Database::dump(const std::string& filename) {
      std::lock_guard<std::mutex> lock(db_mutex);
      std::ofstream ofs(filename, std::ios::binary);
@@ -23,7 +43,7 @@ bool Database::dump(const std::string& filename) {
 
     for(const auto& kv : kv_list_store) {
         ofs << "L " << kv.first;
-        
+
         for(const auto& item : kv.second)
             ofs << " " << item;
         ofs << "\n";
@@ -79,7 +99,7 @@ bool Database::load(const std::string& filename) {
             case 'H': {
                 std::string key{}, pair{};
                 std::unordered_map<std::string, std::string> hash;
-                
+
                 iss >> key;
                 while (iss >> pair) {
                     auto pos = pair.find(":");

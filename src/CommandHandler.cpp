@@ -98,9 +98,8 @@ std::string CommandHandler::processCommand(const std::string &commandLine) {
         if(tokens.size() < 2) {
             response << "-Error: SET requires key\r\n";
         } else {
-            std::string value;
-            bool isValid = db.get(tokens[1], value);
-            if(isValid)
+            auto value = db.get(tokens[1]);
+            if(value != "")
                 response << "$" << value.size() << "\r\n" << value << "\r\n";
             else
                 response << "$-1\r\n";
