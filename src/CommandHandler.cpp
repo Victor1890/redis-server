@@ -130,16 +130,18 @@ std::string CommandHandler::processCommand(const std::string &commandLine) {
         if(tokens.size() < 3)
             response << "-Error: " << cmd << " requires key and time in seconds\r\n";
         else {
-            db.expire(tokens[1], tokens[2]);
-            response << "+Ok\r\n";
+            bool isExpired = db.expire(tokens[1], tokens[2]);
+            if(isExpired)
+                response << "+Ok\r\n";
         }
     }
     else if(cmd == "RENAME") {
         if(tokens.size() < 3)
             response << "-Error: " << cmd << " requires old key and new key\r\n";
         else {
-            db.rename(tokens[1], tokens[2]);
-            response << "+Ok\r\n";
+            bool isRenamed = db.rename(tokens[1], tokens[2]);
+            if(isRenamed)
+                response << "+Ok\r\n";
         }
     }
     else {
