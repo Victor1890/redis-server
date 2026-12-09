@@ -44,6 +44,10 @@ Server::Server(int _port): port(_port), server_socket(-1), running(true) {
 void Server::shutdown() {
     running = false;
     if(server_socket != -1) {
+        if(!Database::getInstance().dump(FILE_DATABSE))
+            std::cerr << "Error Dumping Database\n";
+        else
+            std::cout << "Database dumped to" << FILE_DATABSE << "\n";
         close(server_socket);
     }
 
