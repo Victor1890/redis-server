@@ -23,7 +23,7 @@ int main(int argc, char * argv[]) {
             if(!_database.dump(FILE_DATABSE))
                 std::cerr << "Error Dumping Database\n";
             else
-                std::cout << "Database dumped to" << " FILE_DATABSE " << "\n";
+                std::cout << "Database dumped to" << FILE_DATABSE << "\n";
         }
     });
 
