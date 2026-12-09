@@ -1,4 +1,5 @@
 #include "Database.h"
+#include <chrono>
 #include <fstream>
 #include <ios>
 #include <mutex>
@@ -19,6 +20,11 @@ void Database::flushAll() {
     kv_hash_store.clear();
 }
 
+void Database::set(const std::string& key, const std::string& value) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    kv_store[key] = value;
+}
+
 std::string& Database::get(const std::string& key) {
     std::lock_guard<std::mutex> lock(db_mutex);
 
@@ -30,6 +36,91 @@ std::string& Database::get(const std::string& key) {
 
     value = it->second;
     return value;
+}
+
+std::vector<std::string> Database::keys() {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    std::vector<std::string> result;
+
+    for(const auto& pair : kv_store)
+        result.push_back(pair.first);
+    for(const auto& pair : kv_list_store)
+        result.push_back(pair.first);
+    for(const auto& pair : kv_hash_store)
+        result.push_back(pair.first);
+
+    return result;
+}
+
+std::string Database::type(const std::string& key) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+
+    if(kv_store.find(key) != kv_store.end())
+        return "string";
+    if(kv_hash_store.find(key) != kv_hash_store.end())
+        return "hash";
+    if(kv_list_store.find(key) != kv_list_store.end())
+        return "list";
+    return "none";
+}
+
+bool Database::del(const std::string& key) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    bool erased = false;
+
+    erased |= kv_store.erase(key) > 0;
+    erased |= kv_hash_store.erase(key) > 0;
+    erased |= kv_list_store.erase(key) > 0;
+
+    return false;
+}
+
+bool Database::expire(const std::string& key, const int seconds) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+
+    bool exist = kv_store.find(key) != kv_store.end() ||
+                    kv_list_store.find(key) != kv_list_store.end() ||
+                    kv_list_store.find(key) != kv_list_store.end();
+    if(!exist)
+        return false;
+
+    expiry_map[key] = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    return true;
+}
+
+bool Database::rename(const std::string& oldKey, const std::string& newKey) {
+    std::lock_guard<std::mutex> lock(db_mutex);
+    bool found = false;
+
+    auto itKv = kv_store.find(oldKey);
+    if(itKv != kv_store.end()) {
+        kv_store[newKey] = itKv->second;
+        kv_store.erase(itKv);
+        found = true;
+    }
+
+    auto itKvHash = kv_hash_store.find(oldKey);
+    if(itKvHash != kv_hash_store.end()) {
+        kv_hash_store[newKey] = itKvHash->second;
+        kv_hash_store.erase(itKvHash);
+        found = true;
+    }
+
+    auto itKvList = kv_list_store.find(oldKey);
+    if(itKvList != kv_list_store.end()) {
+        kv_list_store[newKey] = itKvList->second;
+        kv_list_store.erase(itKvList);
+        found = true;
+    }
+
+    auto itKvExpiry = expiry_map.find(oldKey);
+    if(itKvExpiry != expiry_map.end()) {
+        expiry_map[newKey] = itKvExpiry->second;
+        expiry_map.erase(itKvExpiry);
+        found = true;
+    }
+
+    return found;
 }
 
 bool Database::dump(const std::string& filename) {

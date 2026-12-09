@@ -27,7 +27,7 @@ class Database {
         bool del(const std::string& key);
 
         // Expire
-        bool expire(const std::string& key, const std::string& seconds);
+        bool expire(const std::string& key, const int seconds);
 
         // Rename
         bool rename(const std::string& oldKey, const std::string& newKey);

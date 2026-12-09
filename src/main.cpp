@@ -6,8 +6,12 @@
 
 int main(int argc, char * argv[]) {
     int port = 6379; // default
-    if(argc >= 2)
-        port = std::stoi(argv[1]);
+    if(argc >= 2) port = std::stoi(argv[1]);
+
+    if(Database::getInstance().load(FILE_DATABSE))
+        std::cout << "Database loaded from " << FILE_DATABSE << "\n";
+    else
+        std::cout << "No dumb found or load failed; Starting with an empty database\n";
 
     Server server(port);
 
@@ -22,7 +26,7 @@ int main(int argc, char * argv[]) {
                 std::cout << "Database dumped to" << " FILE_DATABSE " << "\n";
         }
     });
-    
+
     persistanceThread.detach();
     server.run();
 

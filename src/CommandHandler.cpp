@@ -63,14 +63,6 @@ std::string CommandHandler::processCommand(const std::string &commandLine) {
 
     Database& db = Database::getInstance();
 
-    // switch (cmd) {
-    //     case "PING":
-    //         response << "+PONG\r\n";
-    //     break;
-    //     default:
-    //         response << "-Error: Unknow command\r\n";
-    //     break;
-    // }
     if(cmd == "PING") {
         response << "+PONG\r\n";
     }
@@ -129,9 +121,11 @@ std::string CommandHandler::processCommand(const std::string &commandLine) {
         if(tokens.size() < 3)
             response << "-Error: " << cmd << " requires key and time in seconds\r\n";
         else {
-            bool isExpired = db.expire(tokens[1], tokens[2]);
+            bool isExpired = db.expire(tokens[1], std::stoi(tokens[2]));
             if(isExpired)
                 response << "+Ok\r\n";
+            else
+                response << "+Error: Key not found\r\n";
         }
     }
     else if(cmd == "RENAME") {
