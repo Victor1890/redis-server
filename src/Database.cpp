@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <iostream>
 
 Database& Database::getInstance() {
     static Database instance;
@@ -152,10 +153,13 @@ bool Database::dump(const std::string& filename) {
 }
 
 bool Database::load(const std::string& filename) {
-
     std::lock_guard<std::mutex> lock(db_mutex);
+
     std::ifstream ifs(filename, std::ios::binary);
-    if(!ifs) return false;
+    if(!ifs) {
+        std::cout << "Error: ifstream\n\r";
+        return false;
+    }
 
     kv_store.clear();
     kv_list_store.clear();
@@ -173,6 +177,7 @@ bool Database::load(const std::string& filename) {
         // }
         switch (type) {
             case 'K': {
+                std::cout << "Debug: " << type << "\n\r";
                 std::string key{}, value{};
                 iss >> key >> value;
                 kv_store[key] = value;

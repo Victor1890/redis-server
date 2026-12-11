@@ -47,99 +47,120 @@ std::vector<std::string> parseRespCommand(const std::string &input) {
     return tokens;
 }
 
+// Common Commands
+static std::string handlePing(const std::vector<std::string>& /*tokens */, Database& /*Database */) {
+    return "+PONG\r\n";
+}
+
+static std::string handleEcho(const std::vector<std::string>& tokens, Database& /*Database */){
+    if(tokens.size() < 2)
+        return "-Error: ECHO requires a message\r\n";
+
+    return "+" + tokens[1] + "\r\n";
+}
+
+static std::string handleFlushAll(const std::vector<std::string>& /*tokens */, Database& db) {
+    db.flushAll();
+    return "+Ok\r\n";
+}
+
+static std::string handleSetDb(const std::vector<std::string>& tokens, Database& db) {
+    if(tokens.size() < 3)
+        return "-Error: SET requires key and value\r\n";
+
+    db.set(tokens[1], tokens[2]);
+    return "+OK\r\n";
+}
+
+static std::string handleGetDb(const std::vector<std::string>& tokens, Database& db) {
+    if(tokens.size() < 2)
+        return "-Error: SET requires key\r\n";
+
+    auto value = db.get(tokens[1]);
+    if(value != "")
+        return "$" + std::to_string(value.size()) + "\r\n" + value + "\r\n";
+
+    return "$-1\r\n";
+}
+
+static std::string handleGetAllKeysDb(const std::vector<std::string>& _tokens, Database& db) {
+    auto allKeys = db.keys();
+    std::ostringstream oss;
+
+    oss << "*" << allKeys.size() << "\r\n";
+    for(const auto& key : allKeys)
+        oss << "$" << key.size() << "\r\n" << key << "\r\n";
+
+    return oss.str();
+}
+
+static std::string handleGetType(const std::vector<std::string>& tokens, Database& db) {
+    if(tokens.size() < 2)
+        return "-Error: TYPE requires key\r\n";
+    return "+" + db.type(tokens[1]) + "\r\n";
+}
+
+static std::string handleDeleteDb(const std::vector<std::string>& tokens, Database& db, const std::string& cmd) {
+    if(tokens.size() < 2)
+        return "-Error: " + cmd + " requires key\r\n";
+    bool isDeleted = db.del(tokens[1]);
+    return ":" + std::to_string(isDeleted ? 1 : 0) + "\r\n";
+}
+
+static std::string handleExireDb(const std::vector<std::string>& tokens, Database& db) {
+    if(tokens.size() < 3)
+        return "-Error: Expire requires key and time in seconds\r\n";
+
+    bool isExpired = db.expire(tokens[1], std::stoi(tokens[2]));
+    if(!isExpired)
+        return "+Error: Key not found\r\n";
+
+    return "+Ok\r\n";
+}
+
+static std::string handleRenameDb(const std::vector<std::string>& tokens, Database& db) {
+    if(tokens.size() < 3)
+        return "-Error: RENAME requires old key and new key\r\n";
+
+    bool isRenamed = db.rename(tokens[1], tokens[2]);
+    if(!isRenamed)
+        return "+Error: rename cannot be possible\r\n";
+    return "+Ok\r\n";
+}
+
 CommandHandler::CommandHandler() {}
 
 std::string CommandHandler::processCommand(const std::string &commandLine) {
     auto tokens = parseRespCommand(commandLine);
     if(tokens.empty()) return "-Error: Empty Command\r\n";
 
-    // for(auto& t : tokens){
-    //     std::cout << t << "\n";
-    // }
-
     auto cmd = tokens[0];
     std::transform(cmd.begin(), cmd.end(), cmd.begin(), ::toupper);
-    std::ostringstream response;
 
     Database& db = Database::getInstance();
 
-    if(cmd == "PING") {
-        response << "+PONG\r\n";
-    }
-    else if(cmd == "ECHO") {
-        if(tokens.size() < 2)
-            response << "-Error: ECHO requires a message\n";
-        else
-            response << "+" << tokens[1] << "\r\n";
-    }
-    else if(cmd == "FLUSHALL") {
-        db.flushAll();
-        response << "+OK\r\n";
-    }
+    if(cmd == "PING")
+        return handlePing(tokens, db);
+    else if(cmd == "ECHO")
+        return handleEcho(tokens, db);
+    else if(cmd == "FLUSHALL")
+        return handleFlushAll(tokens, db);
 
     // Key/Value Operator
-    else if(cmd == "SET") {
-        if(tokens.size() < 3)
-            response << "-Error: SET requires key and value\r\n";
-        else {
-            db.set(tokens[1], tokens[2]);
-            response << "+OK\r\n";
-        }
-    }
-    else if (cmd == "GET") {
-        if(tokens.size() < 2) {
-            response << "-Error: SET requires key\r\n";
-        } else {
-            auto value = db.get(tokens[1]);
-            if(value != "")
-                response << "$" << value.size() << "\r\n" << value << "\r\n";
-            else
-                response << "$-1\r\n";
-        }
-    }
-    else if(cmd == "KEYS") {
-        auto allKeys = db.keys();
-        response << "*" << allKeys.size() << "\r\n";
-        for(const auto& key : allKeys)
-            response << "$" << key.size() << "\r\n" << key << "\r\n";
-    }
-    else if(cmd == "TYPE") {
-        if(tokens.size() < 2)
-            response << "-Error: TYPE requires key\r\n";
-        else
-            response << "+" << db.type(tokens[1]) << "\r\n";
-    }
-    else if(cmd == "DEL" || cmd == "UNLINK") {
-        if(tokens.size() < 2)
-            response << "-Error: " << cmd << " requires key\r\n";
-        else {
-            bool isDeleted = db.del(tokens[1]);
-            response << ":" << (isDeleted ? 1 : 0) << "\r\n";
-        }
-    }
-    else if(cmd == "EXPIRE") {
-        if(tokens.size() < 3)
-            response << "-Error: " << cmd << " requires key and time in seconds\r\n";
-        else {
-            bool isExpired = db.expire(tokens[1], std::stoi(tokens[2]));
-            if(isExpired)
-                response << "+Ok\r\n";
-            else
-                response << "+Error: Key not found\r\n";
-        }
-    }
-    else if(cmd == "RENAME") {
-        if(tokens.size() < 3)
-            response << "-Error: " << cmd << " requires old key and new key\r\n";
-        else {
-            bool isRenamed = db.rename(tokens[1], tokens[2]);
-            if(isRenamed)
-                response << "+Ok\r\n";
-        }
-    }
-    else {
-        response << "-Error: Unknow command\r\n";
-    }
+    else if(cmd == "SET")
+        return handleSetDb(tokens, db);
+    else if (cmd == "GET")
+        return handleGetDb(tokens, db);
+    else if(cmd == "KEYS")
+        return handleGetAllKeysDb(tokens, db);
+    else if(cmd == "TYPE")
+        return handleGetType(tokens, db);
+    else if(cmd == "DEL" || cmd == "UNLINK")
+        return handleDeleteDb(tokens, db, cmd);
+    else if(cmd == "EXPIRE")
+        return handleExireDb(tokens, db);
+    else if(cmd == "RENAME")
+        return handleRenameDb(tokens, db);
 
-    return response.str();
+    return "-Error: Unknow command\r\n";
 }

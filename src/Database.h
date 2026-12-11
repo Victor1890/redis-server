@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-const std::string FILE_DATABSE = "dump.redis";
+const std::string FILE_DATABSE = "dump.rdb";
 
 class Database {
 
